@@ -1,0 +1,656 @@
+/* =============================================================================
+ *  styles.css — Interface (HUD + menus) — identité SOMBRE & ARCANE (gothique)
+ * =============================================================================
+ *  DIRECTION ARTISTIQUE
+ *  Pierre noire, fer froid et lueur de rune violette. L'accent de l'interface
+ *  est ARCANE (violet/améthyste), pas doré : l'or reste réservé à la MONNAIE
+ *  or, pour qu'une couleur = une signification. Mélanger les deux (chrome doré
+ *  + pièce d'or dorée) rendait la lecture des ressources plus confuse.
+ *
+ *  RÈGLE DE COULEUR — à respecter en ajoutant du style ici
+ *    --arcane*      : tout le chrome d'interface (bordures actives, titres,
+ *                     états sélectionnés, lueurs). C'est l'identité du jeu.
+ *    --gold/--gear/… : UNIQUEMENT les monnaies, jamais du décor. Si tu utilises
+ *                     --gold pour une bordure, tu casses cette convention.
+ *    --danger/--ok   : retours d'action (échec / succès), jamais du décor.
+ * ========================================================================== */
+
+:root {
+  --bg:          #07060b;   /* néant, plus froid et plus profond qu'un noir pur */
+  --panel:       #12101c;   /* ardoise de crypte */
+  --panel-card:  #1a1727;   /* fond des cartes d'unité */
+  --border:      #332e47;   /* fer froid */
+
+  /* --- accent ARCANE : l'identité visuelle du jeu ------------------------
+   * deep  : violet sourd, pour les fonds d'état actif
+   * base  : améthyste, pour les bordures et le texte d'accent
+   * lit   : lueur de rune, pour les liserés hauts et les halos
+   * Les trois forment un dégradé cohérent : deep -> base -> lit. */
+  --arcane-deep: #2e1d52;
+  --arcane:      #8b5cf6;
+  --arcane-lit:  #c4a4ff;
+  /* Halo réutilisable (lueur de sort). En variable pour rester identique
+   * partout — un halo qui change de teinte d'un panneau à l'autre se voit. */
+  --arcane-glow: rgba(139, 92, 246, 0.45);
+
+  --text:        #ece9f5;   /* os poli */
+  --text-dim:    #928ca6;   /* cendre */
+
+  /* --- monnaies : réservées à l'affichage des ressources ----------------- */
+  --gold:        #ffcc44;
+  --gear:        #a8cce8;
+  --villagers:   #98e85d;
+  --souls:       #d89eff;
+  --gems:        #6ef0e0;
+
+  --danger:      #f05050;
+  --ok:          #6ae074;
+  --radius:      6px;
+  --safe-top:    env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0; padding: 0; height: 100%; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font-family: 'Segoe UI', -apple-system, sans-serif;
+  font-size: 13.5px;
+  user-select: none;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+}
+
+/* Scrollbar forgée */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0c0b12; }
+::-webkit-scrollbar-thumb {
+  background: #343047;
+  border-radius: 3px;
+  border: 1px solid #4a4563;
+}
+::-webkit-scrollbar-thumb:hover { background: #4a4563; }
+
+/* `touch-action: none` : le navigateur ne doit PAS interpréter les gestes
+ * faits sur le champ de bataille. Sans ça, sur téléphone, un pincement zoome
+ * la PAGE entière au lieu de la carte, un glissement vertical tire la page
+ * (voire déclenche le « tirer pour rafraîchir » et recharge la partie), et le
+ * navigateur retient les événements ~300 ms avant de les transmettre au jeu.
+ * Le déplacement et le zoom sont gérés par la scène (voir setupInput). */
+#game { position: fixed; inset: 0; touch-action: none; }
+#game canvas { display: block; touch-action: none; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; }
+#hud > * { pointer-events: auto; }
+
+/* Colonne centrale : reprend exactement le comportement de #hud d'avant
+ * (empilement vertical topbar/battlebar/result/nav). Sur mobile elle occupe
+ * 100% de la largeur ; sur PC elle se resserre pour laisser la place aux
+ * panneaux latéraux (voir media query desktop plus bas). */
+.hud-center {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+}
+
+/* Panneaux armée/héros.
+ *
+ *  DEUX DISPOSITIONS POUR LE MÊME CONTENU (il est rendu en permanence par
+ *  renderSideArmy/renderSideHero, seul l'habillage change) :
+ *    - PC large  : deux colonnes latérales de 280px (voir la media query en
+ *                  bas de ce fichier).
+ *    - Mobile    : un bandeau horizontal posé au-dessus de la navigation.
+ *
+ *  POURQUOI UN BANDEAU SUR MOBILE
+ *  Le village est une carte CARRÉE ; un écran de téléphone est très haut.
+ *  Une fois la carte cadrée à la largeur, il reste forcément une bande vide
+ *  en hauteur — constaté sur un vrai téléphone, ça donnait un grand aplat noir
+ *  sous le champ de bataille. Plutôt que de laisser ce vide (ou de zoomer au
+ *  point de sortir la moitié du village de l'écran), on l'occupe avec les
+ *  infos d'armée et de héros, qui n'étaient sinon PAS accessibles du tout sur
+ *  mobile sans ouvrir un menu.
+ *
+ *  `--nav-h` est publié par UI.js (`publierHauteurNav`) : c'est la hauteur
+ *  réelle de la navigation, mesurée et non devinée. Repli à 64px si le script
+ *  n'a pas encore tourné, pour éviter un bandeau collé tout en bas au premier
+ *  affichage. */
+/* Ces règles sont VOLONTAIREMENT enfermées dans une media query « étroit »,
+ * et non écrites globalement puis annulées dans le bloc PC : une annulation
+ * oblige à redonner en dur un `display` à chaque élément masqué, et il suffit
+ * d'en oublier un — ou d'en remettre un mauvais — pour casser la mise en page
+ * PC. C'est exactement ce qui s'était produit ici (le passif du héros et sa
+ * description se retrouvaient collés sur une même ligne). En bornant les
+ * règles au mobile, le PC n'a simplement jamais à être « réparé ». */
+@media (max-width: 999px) {
+  .side-panel {
+    position: fixed;
+    left: 0; right: 0;
+    bottom: calc(var(--nav-h, 64px) + var(--safe-bottom));
+    z-index: 20;
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none;
+    background: linear-gradient(180deg, rgba(12,11,18,0.75) 0%, rgba(8,7,12,0.92) 100%);
+    border-top: 1.5px solid #272334;
+  }
+  .side-panel::-webkit-scrollbar { display: none; }
+
+  /* Deux bandeaux empilés : l'armée en bas (la plus consultée pendant un
+   * combat), le héros juste au-dessus. */
+  .side-right { bottom: calc(var(--nav-h, 64px) + var(--safe-bottom) + 46px); }
+
+  /* Un titre de section mangerait une ligne entière pour rien : à cette
+   * taille le contenu se lit très bien sans. */
+  .side-panel .side-title { display: none; }
+  .side-panel .side-empty {
+    font-size: 10px; color: var(--text-dim); white-space: nowrap; padding: 4px 8px;
+  }
+
+  /* Pastilles horizontales qui ne se compriment pas (`flex-shrink: 0`) : on
+   * préfère faire défiler le bandeau plutôt qu'écraser les nombres jusqu'à
+   * les rendre illisibles. */
+  .side-panel .side-troop-row,
+  .side-panel .side-hero-stat,
+  .side-panel .side-hero-name {
+    flex-shrink: 0; white-space: nowrap;
+    font-size: 11px; padding: 3px 8px; margin: 0;
+    background: rgba(22,20,32,0.8); border: 1px solid #2e2a40; border-radius: 999px;
+  }
+  /* Trop verbeux pour un bandeau — reste accessible dans le menu Héros. */
+  .side-panel .side-hero-portrait,
+  .side-panel .side-hero-kit,
+  .side-panel .side-hero-gear,
+  .side-panel .side-hero-tags { display: none; }
+}
+
+/* ------------------------------------------------------------ barre du haut */
+.topbar {
+  display: flex; gap: 6px; flex-wrap: wrap;
+  padding: calc(6px + var(--safe-top)) 10px 6px;
+  background: linear-gradient(180deg, rgba(14,13,20,0.96) 0%, rgba(14,13,20,0.75) 100%);
+  border-bottom: 2px solid #232030;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+}
+.res {
+  display: flex; align-items: center; gap: 5px;
+  background: rgba(26, 24, 38, 0.85);
+  border: 1px solid #3d3856;
+  border-top-color: #554e75;
+  border-bottom-color: #171524;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 4px rgba(0,0,0,0.5);
+  border-radius: var(--radius); padding: 3px 9px; font-size: 12.5px; font-variant-numeric: tabular-nums;
+}
+.res b { font-weight: 800; letter-spacing: .3px; text-shadow: 0 1px 2px #000; }
+.res-ico {
+  width: 18px; height: 18px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: inline-block;
+  vertical-align: middle;
+  filter: drop-shadow(0 1px 2px #000);
+}
+
+/* ------------------------------------------------- bandeau de la bataille */
+.battlebar {
+  margin: 6px 10px; padding: 8px 12px;
+  background: linear-gradient(180deg, rgba(24,22,34,0.92) 0%, rgba(16,14,22,0.92) 100%);
+  border: 1.5px solid #3a354f;
+  border-top-color: #585175;
+  border-bottom-color: #0e0d14;
+  border-radius: var(--radius);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 12px rgba(0,0,0,0.7);
+}
+.battle-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.battle-title { font-weight: 800; font-size: 13.5px; color: var(--arcane-lit); text-shadow: 0 1px 3px #000; }
+.battle-timer { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.progress {
+  height: 8px; background: #0a0910; border: 1px solid #282538; border-radius: 3px;
+  margin: 6px 0; overflow: hidden; box-shadow: inset 0 1px 3px #000;
+}
+.progress-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, #5b21b6, #8b5cf6 55%, #d8b4fe);
+  box-shadow: 0 0 8px var(--arcane-glow);
+  transition: width .2s linear;
+}
+.battle-controls { display: flex; gap: 6px; align-items: center; }
+.battle-army { margin-left: auto; font-size: 11px; color: var(--text-dim); }
+
+.chip {
+  background: linear-gradient(180deg, #2b273d 0%, #191724 100%);
+  color: var(--text); border: 1px solid #433d5c;
+  border-top-color: #5d5580; border-bottom-color: #0e0d14;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 0 #0d0c14;
+  border-radius: 4px; padding: 4px 10px; font-size: 11.5px; font-weight: 800; cursor: pointer;
+  text-shadow: 0 1px 2px #000;
+}
+.chip.on {
+  background: linear-gradient(180deg, var(--arcane) 0%, var(--arcane-deep) 100%);
+  border-color: var(--arcane-lit); border-top-color: var(--arcane-lit); border-bottom-color: #160c2e;
+  color: #f6f0ff; box-shadow: inset 0 1px 0 var(--arcane-lit), 0 0 10px var(--arcane-glow);
+}
+.chip:active { transform: translateY(2px); }
+
+/* --------------------------------------------------------- fin de combat */
+.result {
+  margin: auto auto 12px; padding: 18px 22px; width: min(460px, calc(100% - 24px));
+  background: linear-gradient(180deg, #1d1b29 0%, #111018 100%);
+  border: 2px solid #3e3854;
+  border-top-color: #5a527a;
+  border-radius: var(--radius);
+  box-shadow: 0 0 40px rgba(0,0,0,0.95), inset 0 1px 0 rgba(255,255,255,0.1);
+  text-align: center;
+}
+/* Bannière de fin de combat : la plaque runique est l'IMAGE, le mot
+ * VICTOIRE/DÉFAITE est du vrai texte posé par-dessus (voir showResult dans
+ * UI.js). Le texte reste ainsi net à toute résolution et traduisible, au lieu
+ * d'être gravé dans le pixel art. */
+.result-banner-wrap {
+  position: relative;
+  width: min(300px, 100%);
+  margin: 0 auto 10px;
+}
+.result-banner {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+  filter: drop-shadow(0 3px 8px #000);
+}
+/* Centrage du mot DANS la plaque : `inset: 0` + flex plutôt qu'un
+ * `translate(-50%,-50%)`, pour que le texte reste centré même si le rapport
+ * hauteur/largeur de la plaque change (bannière victoire et défaite n'ont pas
+ * exactement les mêmes dimensions). */
+.result-banner-wrap h3 {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0; font-size: 22px; font-weight: 900; letter-spacing: 2px;
+  text-shadow: 0 2px 4px #000;
+  pointer-events: none;
+}
+.result.win {
+  border-color: var(--arcane);
+  box-shadow: 0 0 35px rgba(0,0,0,0.95), 0 0 15px var(--arcane-glow), inset 0 1px 0 var(--arcane-lit);
+}
+.result.win h3 { color: var(--arcane-lit); text-shadow: 0 0 12px var(--arcane-glow), 0 2px 4px #000; }
+.result.lose {
+  border-color: #a82e2e;
+  box-shadow: 0 0 35px rgba(0,0,0,0.95), 0 0 15px rgba(230,83,83,0.25), inset 0 1px 0 #ff8080;
+}
+.result.lose h3 { color: #ff6b6b; text-shadow: 0 0 10px rgba(230,83,83,0.6), 0 2px 4px #000; }
+.result .gains { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; font-size: 13px; }
+.result .gain-item {
+  display: inline-flex; align-items: center; gap: 5px; font-weight: 800;
+  background: rgba(15,14,23,0.9); border: 1px solid #332f47; border-radius: 4px;
+  padding: 4px 8px; box-shadow: inset 0 1px 3px #000;
+}
+.result .sub { color: var(--text-dim); font-size: 11.5px; margin-bottom: 12px; line-height: 1.4; }
+
+/* -------------------------------------------------------- navigation bas */
+.nav {
+  margin-top: auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px;
+  padding: 6px 8px calc(6px + var(--safe-bottom));
+  background: linear-gradient(0deg, rgba(14,13,20,0.98) 0%, rgba(14,13,20,0.85) 100%);
+  border-top: 2px solid #232030;
+  box-shadow: 0 -4px 16px rgba(0,0,0,0.6);
+}
+.nav button {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: linear-gradient(180deg, #242135 0%, #151321 100%);
+  color: var(--text); border: 1px solid #3b3652;
+  border-top-color: #554e75; border-bottom-color: #0c0b12;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 2px 0 #0a0910;
+  border-radius: var(--radius); padding: 6px 2px; font-size: 11px; font-weight: 800; cursor: pointer;
+  text-shadow: 0 1px 2px #000;
+}
+.nav button:hover { filter: brightness(1.15); }
+.nav button:active { transform: translateY(2px); box-shadow: inset 0 2px 4px #000; }
+.nav button .nav-ico {
+  width: 24px; height: 24px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+  filter: drop-shadow(0 2px 3px #000);
+}
+.nav button.badge {
+  border-color: var(--arcane-lit); border-top-color: var(--arcane-lit);
+  box-shadow: 0 0 10px rgba(255,204,68,0.3) inset, 0 2px 0 #0a0910;
+}
+
+/* ------------------------------------------------------------------ modal */
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.80); backdrop-filter: blur(3px); display: flex; align-items: flex-end; z-index: 50; }
+.modal.hidden, .hidden { display: none !important; }
+/* Panneau modal — cadre de pierre runique (asset PixelLab en 9-slice).
+ *
+ * POURQUOI `border-image` PLUTÔT QU'UN `background-image`
+ * `border-image` découpe l'asset en 9 zones : les 4 coins sont posés tels
+ * quels (jamais déformés), les 4 bords sont ÉTIRÉS le long de leur côté, et
+ * le centre est ignoré. C'est ce qui permet au même PNG 512x512 d'habiller
+ * aussi bien une fenêtre de 300px que de 780px sans jamais écraser les
+ * améthystes d'angle. Un simple `background-size: 100% 100%` déformerait
+ * tout le décor.
+ *
+ * PAS de mot-clé `fill` volontairement : sans lui, le CENTRE de l'image est
+ * jeté, et c'est ce qu'on veut — l'asset généré contient un cadre parasite
+ * en son milieu, et le fond du panneau doit de toute façon rester un aplat
+ * lisible pour le texte (assuré par `background` ci-dessous).
+ *
+ * `border-image-slice: 47` = épaisseur, DANS l'image source, de la bande
+ * décorative (ferrure d'angle + runes). Valeur MESURÉE, pas devinée :
+ * `node tools/crop-asset.js` la calcule et l'affiche. L'asset a d'abord dû
+ * être recadré par ce même outil — PixelLab le livre centré dans un carré avec
+ * ~54px de marge transparente autour, et cette marge faisait tomber la découpe
+ * dans le vide (le cadre s'affichait en bande sombre sans motif).
+ *
+ * `border-width: 34px` = épaisseur À L'ÉCRAN, indépendante de la découpe.
+ * Légèrement inférieure aux 47px source : le décor est donc densifié plutôt
+ * qu'étiré, ce qui garde les runes nettes. Ne pas descendre beaucoup plus bas
+ * sans revérifier en jeu — testé à 24px, les améthystes d'angle devenaient
+ * illisibles. */
+.modal-card {
+  width: 100%; max-height: 88vh; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #1b1926 0%, #111018 100%);
+  border: 34px solid transparent;
+  border-image: url('/assets/ui/arcane_panel.png') 47 / 34px / 0 stretch;
+  /* Repli si l'asset ne charge pas (404, cache vide) : sans ça, `border:
+   * transparent` laisserait le panneau sans aucun contour visible. */
+  background-clip: padding-box;
+  box-shadow: 0 0 0 1px #0a0910, 0 -8px 40px rgba(0,0,0,0.95),
+              0 0 24px var(--arcane-glow);
+}
+@media (min-width: 700px) {
+  .modal { align-items: center; justify-content: center; }
+  .modal-card { width: min(780px, 94vw); max-height: 85vh; }
+}
+.modal-head {
+  display: flex; align-items: center; padding: 10px 14px;
+  background: linear-gradient(180deg, #28243a 0%, #191726 100%);
+  border-bottom: 2px solid #332e47;
+  border-radius: 10px 10px 0 0;
+}
+.modal-head h2 {
+  margin: 0; font-size: 16px; font-weight: 900; flex: 1;
+  color: var(--arcane-lit); text-shadow: 0 2px 4px #000;
+  letter-spacing: .5px;
+  display: flex; align-items: center;
+}
+.modal-title-ico {
+  width: 24px; height: 24px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  vertical-align: middle;
+  margin-right: 8px;
+  filter: drop-shadow(0 2px 3px #000);
+}
+.close {
+  width: 26px; height: 26px;
+  background: url('/assets/ui/ui_btn_close.png') no-repeat center / contain;
+  border: none; cursor: pointer;
+  filter: drop-shadow(0 2px 4px #000);
+  transition: transform .1s;
+  /* Le "✕" texte du bouton (index.html) reste dans le DOM pour l'accessibilité
+   * (lecteurs d'écran), mais l'icône PNG ci-dessus le remplace visuellement :
+   * sans ça, le glyphe texte s'affichait par-dessus l'icône générée. */
+  color: transparent; text-shadow: none; font-size: 0;
+}
+.close:hover { transform: scale(1.15); }
+.close:active { transform: scale(0.95); }
+.modal-body { padding: 12px 14px calc(18px + var(--safe-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+/* ------------------------------------------------------------ composants */
+.row {
+  display: flex; align-items: center; gap: 10px;
+  background: linear-gradient(180deg, #221f30 0%, #161421 100%);
+  border: 1px solid #3d3754;
+  border-top-color: #554e75; border-bottom-color: #100f17;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 6px rgba(0,0,0,0.6);
+}
+.row .grow { flex: 1; min-width: 0; }
+.row .name { font-weight: 800; font-size: 13.5px; display: flex; align-items: center; gap: 6px; color: #fff8e8; text-shadow: 0 1px 3px #000; }
+.row .desc { font-size: 11px; color: var(--text-dim); line-height: 1.35; margin-top: 2px; }
+.row .stats { font-size: 11px; color: #d0c9b8; margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+.section-title {
+  font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;
+  color: var(--arcane-lit); margin: 16px 4px 8px; padding-bottom: 4px;
+  border-bottom: 1.5px solid #36324a; text-shadow: 0 2px 4px #000;
+}
+.hint { font-size: 11.5px; color: var(--text-dim); margin-bottom: 10px; line-height: 1.45; padding: 0 4px; }
+
+/* Boutons Pixel Art RPG 3D biseautés */
+.btn {
+  background: linear-gradient(180deg, #37334d 0%, #232033 100%);
+  color: #f4f1e8; border: 1px solid #4f4a6e;
+  border-top-color: #6f6899; border-bottom-color: #12111a;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 2px 0 #0d0c14;
+  border-radius: var(--radius); padding: 6px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+  white-space: nowrap; text-shadow: 0 1px 2px #000;
+  transition: filter .1s;
+}
+.btn:hover { filter: brightness(1.15); }
+.btn:active { transform: translateY(2px); box-shadow: inset 0 2px 4px #000; }
+.btn.primary {
+  background: linear-gradient(180deg, #d49a1e 0%, #875908 100%);
+  border: 1px solid #ffd54f; border-top-color: #ffe68d; border-bottom-color: #3b2502;
+  box-shadow: inset 0 1px 0 #fff3b0, 0 2px 0 #2e1e02, 0 0 10px rgba(255,204,68,0.3);
+  color: #f6f0ff; text-shadow: 0 1px 2px #261701;
+}
+.btn.danger {
+  background: linear-gradient(180deg, #a82e2e 0%, #5e1414 100%);
+  border: 1px solid #ef5350; border-top-color: #ff867c; border-bottom-color: #2b0606;
+  box-shadow: inset 0 1px 0 #ffbaba, 0 2px 0 #1f0303;
+  color: #fff0f0; text-shadow: 0 1px 2px #1f0303;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; filter: grayscale(0.7); }
+.btn.small { padding: 4px 8px; font-size: 11px; }
+
+.counter { display: flex; align-items: center; gap: 4px; }
+.counter button { width: 28px; height: 28px; padding: 0; font-weight: 900; font-size: 15px; }
+.counter b { min-width: 24px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* Champ de saisie texte (identifiant/mot de passe du compte cloud — voir
+ * panelOptions dans UI.js). Aucun <input> n'existait avant dans le jeu
+ * (les autres saisies passent par window.prompt) : style posé ici pour
+ * rester cohérent avec .row/.btn plutôt que le rendu par défaut du navigateur. */
+.text-input {
+  flex: 1; min-width: 0; padding: 8px 10px; font-size: 13px; font-family: inherit;
+  background: #161421; color: #f4f1e8; border: 1px solid #4f4a6e; border-radius: 6px;
+}
+.text-input:focus { outline: none; border-color: #ffd54f; }
+.text-input::placeholder { color: var(--text-dim); }
+
+.tag { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 3px; text-shadow: 0 1px 2px #000; box-shadow: 0 1px 2px #000; }
+.tag.common    { background: #262433; color: #ccd2db; border: 1px solid #484461; }
+.tag.rare      { background: #162b4d; color: #7cc0ff; border: 1px solid #2f79cc; }
+.tag.epic      { background: #371852; color: #dc9cff; border: 1px solid #9144cc; }
+.tag.legendary { background: #523807; color: #ffd86b; border: 1px solid #c9931c; }
+/* Étoiles de héros (tier fixe, façon Genshin) : mêmes couleurs que epic/legendary
+ * pour rester cohérent visuellement (violet = palier haut, or = palier top). */
+.tag.fourStar  { background: #371852; color: #dc9cff; border: 1px solid #9144cc; }
+.tag.fiveStar  { background: #523807; color: #ffd86b; border: 1px solid #c9931c; }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+/* Emplacement d'inventaire (équipement, items).
+ *
+ * Deux états visuellement DISTINCTS, et c'est voulu :
+ *   - vide   : simple pointillé sombre. Un emplacement vide ne doit pas
+ *              attirer l'œil autant qu'un objet réellement possédé.
+ *   - rempli : socle de pierre runique (asset PixelLab). C'est la
+ *              récompense visuelle d'avoir équipé quelque chose.
+ * Mettre le socle sur les deux états ferait un mur de cadres identiques où
+ * on ne repère plus ce qu'on possède.
+ *
+ * Découpe 13px : mesurée par `node tools/crop-asset.js` sur l'asset recadré
+ * (161x81). Voir le commentaire de `.modal-card` pour le détail du procédé. */
+.slot {
+  background: #151321;
+  border: 1.5px dashed #3f3957; border-radius: var(--radius);
+  box-shadow: inset 0 2px 6px #000, 0 1px 0 rgba(255,255,255,0.06);
+  padding: 10px 8px; text-align: center; font-size: 11px; cursor: pointer; min-height: 66px;
+  transition: border-color .15s, transform .1s;
+}
+.slot:hover { transform: translateY(-2px); border-color: var(--arcane); }
+.slot.filled {
+  border: 13px solid transparent;
+  border-image: url('/assets/ui/arcane_slot.png') 13 / 13px / 0 stretch;
+  border-radius: 0;
+  background: #100e1a;
+  /* Le cadre consomme 13px sur chaque côté. On réduit le remplissage
+   * intérieur pour compenser, MAIS pas jusqu'à zéro : testé à `2px 4px`, la
+   * dernière ligne de description ("+8% dégâts physiques") se retrouvait
+   * coupée par le bord bas. `min-height` est augmenté d'autant pour que la
+   * grille ne saute pas entre un emplacement vide et un rempli. */
+  padding: 4px 6px;
+  min-height: 92px;
+  box-shadow: inset 0 2px 8px #000, 0 0 12px var(--arcane-glow);
+}
+.slot .slot-name { font-weight: 800; font-size: 12px; margin-bottom: 2px; color: var(--arcane-lit); }
+.slot .slot-sub { color: var(--text-dim); font-size: 10px; }
+
+.bar { height: 6px; background: #0a0910; border: 1px solid #36324a; border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.bar > div { height: 100%; background: linear-gradient(90deg, var(--arcane-deep), var(--arcane-lit)); }
+
+.toast {
+  position: fixed; bottom: calc(65px + var(--safe-bottom)); left: 50%; transform: translateX(-50%);
+  background: linear-gradient(180deg, #2b283d 0%, #151421 100%);
+  border: 2px solid var(--arcane); border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgba(0,0,0,0.95), inset 0 1px 0 var(--arcane-lit);
+  color: #fff8e8; font-weight: 800; font-size: 12.5px; padding: 8px 16px;
+  z-index: 100; pointer-events: none; text-shadow: 0 2px 3px #000;
+}
+
+/* =============================================================================
+ *  LAYOUT DESKTOP (écrans larges) — panneaux latéraux + orbes de ressources
+ * =============================================================================
+ *  Sur mobile, le champ de bataille est tout ce qu'on a la place d'afficher :
+ *  le HUD reste une colonne verticale compacte plein écran (règles ci-dessus,
+ *  inchangées). Sur un écran large, cette même colonne ne remplirait qu'une
+ *  bande étroite au centre — on utilise donc l'espace des côtés pour deux
+ *  panneaux toujours visibles pendant le combat : la composition d'armée à
+ *  gauche, le héros actif à droite. C'est l'équivalent PC des portraits de
+ *  personnages qui encadrent l'écran dans les jeux mobiles du genre — adapté
+ *  ici en "info glanable en un coup d'œil" puisque nos troupes bougent en
+ *  vrai sur la carte, pas des portraits statiques.
+ *
+ *  IMPORTANT : le seuil 1000px et la largeur 280px sont dupliqués côté JS
+ *  dans BattleScene.js (fitCamera) pour que la caméra du champ de bataille
+ *  cadre exactement l'espace resté libre au centre, pas tout l'écran. Si tu
+ *  changes une des deux valeurs ici, change aussi l'autre là-bas.
+ * ========================================================================== */
+@media (min-width: 1000px) {
+  #hud { flex-direction: row; }
+
+  /* Aucune annulation nécessaire ici : la disposition en bandeau est bornée
+   * à `@media (max-width: 999px)` et ne s'applique donc jamais à ce bloc. */
+  .side-panel {
+    display: flex; flex-direction: column; gap: 8px;
+    width: 280px; flex: 0 0 280px;
+    padding: calc(10px + var(--safe-top)) 10px calc(10px + var(--safe-bottom));
+    overflow-y: auto;
+    background: linear-gradient(180deg, rgba(14,13,20,0.92) 0%, rgba(10,9,14,0.85) 100%);
+  }
+  .side-left  { border-right: 2px solid #232030; box-shadow: 4px 0 16px rgba(0,0,0,0.5); }
+  .side-right { border-left: 2px solid #232030; box-shadow: -4px 0 16px rgba(0,0,0,0.5); }
+
+  .side-panel .side-title {
+    font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--arcane-lit); text-shadow: 0 2px 4px #000; padding-bottom: 6px;
+    border-bottom: 1.5px solid #36324a; margin-bottom: 2px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .side-panel .side-empty {
+    font-size: 11px; color: var(--text-dim); text-align: center; padding: 20px 8px; line-height: 1.4;
+  }
+
+  /* --- panneau armée : une ligne compacte par type de troupe déployé --- */
+  .side-troop-row {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(22,20,32,0.7); border: 1px solid #2e2a40; border-radius: 6px;
+    padding: 6px 8px;
+  }
+  .side-troop-row .troop-count {
+    min-width: 22px; height: 22px; border-radius: 999px;
+    background: linear-gradient(180deg, #3a3252, #201c30); border: 1px solid #4a4468;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 900; color: var(--arcane-lit); flex-shrink: 0;
+  }
+  .side-troop-row .troop-name { font-size: 11.5px; font-weight: 700; flex: 1; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side-troop-row .troop-dps { font-size: 10px; color: var(--text-dim); flex-shrink: 0; }
+
+  .side-power-summary {
+    display: flex; justify-content: space-between; gap: 6px;
+    background: rgba(0,0,0,0.3); border-radius: 6px; padding: 6px 8px;
+    font-size: 10.5px; color: var(--text-dim); font-variant-numeric: tabular-nums;
+  }
+  .side-power-summary b { color: #fff8e8; }
+
+  /* --- panneau héros : portrait rond + carte de stats --- */
+  .side-hero-portrait {
+    width: 84px; height: 84px; margin: 4px auto 2px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 34px;
+    background: radial-gradient(circle at 35% 30%, #3a3252, #17141f 75%);
+    border: 3px solid var(--arcane); box-shadow: 0 0 16px var(--arcane-glow), inset 0 2px 6px rgba(0,0,0,0.6);
+    overflow: hidden;
+  }
+  .side-hero-portrait-img {
+    width: 76px; height: 76px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    object-fit: contain;
+    display: block;
+  }
+  .unit-avatar, .hero-avatar {
+    width: 44px; height: 44px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    object-fit: contain;
+    background: radial-gradient(circle, #252033 0%, #12101b 100%);
+    border: 1.5px solid #3d3550;
+    border-radius: 6px;
+    padding: 2px;
+    flex-shrink: 0;
+    margin-right: 8px;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.6);
+  }
+  .hero-avatar {
+    width: 52px; height: 52px;
+    border-color: #c99a2c;
+  }
+  .side-hero-name { text-align: center; font-size: 13px; font-weight: 900; color: #fff8e8; text-shadow: 0 2px 3px #000; }
+  .side-hero-tags { display: flex; justify-content: center; gap: 4px; margin: 2px 0 4px; }
+  .side-hero-stat {
+    display: flex; justify-content: space-between; font-size: 11px;
+    background: rgba(22,20,32,0.7); border: 1px solid #2e2a40; border-radius: 6px; padding: 5px 8px;
+  }
+  .side-hero-stat b { color: #fff8e8; font-variant-numeric: tabular-nums; }
+  /* Passif (⭘) et compétences actives (✦) du héros, panneau latéral droit. */
+  .side-hero-kit {
+    display: flex; flex-direction: column; gap: 2px;
+    font-size: 10.5px; color: #b8e0ff; background: rgba(30,60,90,0.3);
+    border: 1px solid #2a5070; border-radius: 6px; padding: 6px 8px; line-height: 1.35;
+  }
+  .side-hero-kit b { color: #e8f4ff; }
+  .side-hero-kit span { color: var(--text-dim); }
+  .side-hero-gear {
+    font-size: 10.5px; color: var(--text-dim); text-align: center;
+    background: rgba(0,0,0,0.25); border-radius: 6px; padding: 5px 8px;
+  }
+
+  /* --- orbes de ressources : version PC de la barre de monnaies --- */
+  .topbar { justify-content: center; gap: 10px; }
+  .res {
+    padding: 4px 12px 4px 6px; border-radius: 999px; gap: 7px;
+    border-width: 1.5px;
+  }
+  .res-ico {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.18), transparent 70%);
+    padding: 2px; box-sizing: content-box;
+  }
+}
+

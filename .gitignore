@@ -1,0 +1,23 @@
+.claude/
+
+node_modules/
+dist/
+android/
+ios/
+.DS_Store
+*.log
+
+# Contient un token d'API PixelLab en clair : ne jamais versionner.
+.mcp.json
+
+# --- Backend (server/) ------------------------------------------------------
+# Bases SQLite : données de joueurs, propres à chaque machine.
+*.db
+# Secrets du backend (clé de signature des jetons, URL de base de données).
+# Le modèle sans secret, lui, EST versionné : server/.env.example
+server/.env
+# Artefacts Python.
+__pycache__/
+*.py[cod]
+.venv/
+venv/

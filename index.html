@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <!-- viewport-fit=cover + user-scalable=no : indispensable pour un jeu mobile
+       (pas de zoom navigateur intempestif sur les double-taps). -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#14100c" />
+  <title>Idle Villages</title>
+  <link rel="stylesheet" href="/src/ui/styles.css" />
+</head>
+<body>
+  <!-- Conteneur du canvas Phaser : la bataille se joue ici. -->
+  <div id="game"></div>
+
+  <!-- ===================== HUD (superposé au canvas) ===================== -->
+  <!-- Sur PC large (voir styles.css, breakpoint desktop), #hud passe en ligne :
+       [side-army] [hud-center] [side-hero]. Sur mobile/étroit, les panneaux
+       latéraux sont masqués et hud-center reprend toute la largeur — layout
+       inchangé par rapport à avant. -->
+  <div id="hud">
+
+    <!-- Panneau latéral gauche (PC uniquement) : composition d'armée en direct -->
+    <aside id="side-army" class="side-panel side-left"></aside>
+
+    <div id="hud-center" class="hud-center">
+      <!-- Barre des 5 monnaies -->
+      <div id="topbar" class="topbar"></div>
+
+      <!-- Bandeau d'infos de la bataille en cours -->
+      <div id="battlebar" class="battlebar">
+        <div class="battle-line">
+          <span id="battle-title" class="battle-title">—</span>
+          <span id="battle-timer" class="battle-timer">0s</span>
+        </div>
+        <div class="progress"><div id="battle-progress" class="progress-fill"></div></div>
+        <div class="battle-controls">
+          <button id="btn-speed" class="chip" title="Vitesse de simulation">x1</button>
+          <button id="btn-auto" class="chip" title="Relance automatique">AUTO</button>
+          <button id="btn-pause" class="chip" title="Pause">⏸</button>
+          <span id="battle-army" class="battle-army"></span>
+        </div>
+      </div>
+
+      <!-- Panneau de résultat de fin de combat -->
+      <div id="result" class="result hidden"></div>
+
+      <!-- Navigation principale -->
+      <nav id="nav" class="nav"></nav>
+    </div>
+
+    <!-- Panneau latéral droit (PC uniquement) : héros actif -->
+    <aside id="side-hero" class="side-panel side-right"></aside>
+  </div>
+
+  <!-- ===================== Fenêtre modale des menus ===================== -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="modal-title">Titre</h2>
+        <button id="modal-close" class="close">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Bandeau d'info temporaire (toast) -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

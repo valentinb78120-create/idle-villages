@@ -1,0 +1,22 @@
+# =============================================================================
+#  Dépendances du backend Idle Villages
+# =============================================================================
+#  Installation :  py -m pip install -r requirements.txt
+#  Versions non figées volontairement (projet jeune, pas encore de contrainte
+#  de reproductibilité stricte). Si un jour le backend part en production,
+#  figer avec `pip freeze > requirements.lock.txt`.
+
+fastapi>=0.115          # framework web (routes, validation, docs auto)
+uvicorn[standard]>=0.30 # serveur ASGI qui fait tourner l'app
+sqlalchemy>=2.0         # ORM : tables Python <-> SQLite
+pydantic>=2.8           # validation des corps de requête (inclus par FastAPI)
+pydantic-settings>=2.4  # lecture de la configuration depuis l'environnement
+python-jose[cryptography]>=3.3  # signature/vérification des jetons JWT
+# Hachage des mots de passe (JAMAIS en clair). On utilise la bibliothèque
+# `bcrypt` DIRECTEMENT et non `passlib` : passlib n'est plus maintenu depuis
+# 2020 et sa dernière version plante avec bcrypt >= 4.1 (elle appelle en
+# interne une vérification sur un mot de passe de plus de 72 octets, que
+# bcrypt récent refuse au lieu de tronquer). Une couche de moins, et pas de
+# dépendance abandonnée sur un composant critique.
+bcrypt>=4.1
+python-multipart>=0.0.9 # requis par FastAPI pour les formulaires de login

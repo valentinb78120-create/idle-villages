@@ -1,0 +1,20 @@
+{
+  "name": "idle-villages",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Idle game type Clash of Clans solo — Phaser 3 + Vite, export mobile via Capacitor",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "cap:sync": "npm run build && npx cap sync"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.3",
+    "vite": "^7.0.0"
+  }
+}

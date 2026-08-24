@@ -1,0 +1,17 @@
+{
+  "appId": "com.valentin.idlevillages",
+  "appName": "Idle Villages",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#14100C"
+  },
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#14100C"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
